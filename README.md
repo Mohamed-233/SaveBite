@@ -10,6 +10,13 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Mohamed-233/SaveBite/actions/workflows/tests.yml"><img src="https://github.com/Mohamed-233/SaveBite/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white" alt="Streamlit">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green" alt="License: MIT"></a>
+</p>
+
+<p align="center">
   <a href="#quick-start-windows">Quick start</a> ·
   <a href="#how-to-use-savebite">User guide</a> ·
   <a href="#how-matching-and-routing-work">Algorithms</a> ·
