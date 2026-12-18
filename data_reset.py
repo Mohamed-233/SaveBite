@@ -28,14 +28,14 @@ def preview():
 
 
 def reset_registered_data(*,expected_digest,confirmation):
-    if confirmation!='RESET':raise ValueError("Type RESET to confirm deletion.")
-    if not isinstance(expected_digest,str) or len(expected_digest)!=64:raise ValueError("Refresh the reset preview.")
+    if confirmation!='RESET':raise ValueError("اكتب RESET عشان تأكد المسح.")
+    if not isinstance(expected_digest,str) or len(expected_digest)!=64:raise ValueError("حدّث ملخص المسح الأول.")
     with database.get_connection() as con:
         con.execute("BEGIN IMMEDIATE")
         auth.require_admin(con)
         tables,digest=_snapshot(con)
         if digest!=expected_digest:
-            raise allocations.ReservationConflict("Data changed after the preview. Review the updated counts before resetting.")
+            raise allocations.ReservationConflict("البيانات اتغيرت بعد الملخص؛ راجع الأرقام الجديدة الأول.")
         if not any(tables.values()):
             return {"backup":None,"donations":0,"allocations":0,"needs":0}
         backup_dir=Path(database.DB_PATH).parent/'backups';backup_dir.mkdir(parents=True,exist_ok=True)

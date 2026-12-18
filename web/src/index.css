@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1b2427;
+  --color-soft: #46535a;
+  --color-mute: #5b6764;
+  --color-line: #1b24271f;
+  --color-paper: #fbf7f0;
+  --color-sand: #f3e7d4;
+  --color-coral: #e4572e;
+  --color-coral-dark: #c8461f;
+  --color-amber: #f0a02a;
+  --color-mint: #2a9d82;
+  --color-sky: #3b5294;
+  --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-serif: "Noto Naskh Arabic", serif;
+  --ease-out-expo: cubic-bezier(.16,1,.3,1);
+  --text-xs: 0.8125rem;
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  html.lenis, html.lenis body { height: auto; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  body { @apply bg-paper text-ink font-sans antialiased; font-size: 16px; line-height: 1.7; overflow-x: clip; }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible { outline: 3px solid var(--color-coral); outline-offset: 3px; border-radius: 6px; }
+  input, select, textarea, button { font: inherit; color: inherit; }
+  ::selection { background: #e4572e33; }
+}
+
+@layer components {
+  .btn, .btn-dark, .btn-coral, .btn-light, .btn-ghost { @apply relative isolate overflow-hidden inline-flex items-center justify-center gap-2 min-h-12 px-6 rounded-full font-semibold text-[15px] select-none disabled:opacity-45 disabled:pointer-events-none;
+    --fill: var(--color-coral); --fill-text: #fff;
+    transition: color .45s var(--ease-out-expo), background-color .45s, border-color .45s, translate .5s var(--ease-out-expo), scale .25s var(--ease-out-expo), box-shadow .5s var(--ease-out-expo); }
+  .btn-dark { @apply bg-ink text-white; --fill: var(--color-coral); }
+  .btn-coral { @apply bg-coral text-white; --fill: var(--color-ink); box-shadow: 0 10px 30px -12px #e4572e99; }
+  .btn-light { @apply bg-white text-ink border border-line; --fill: var(--color-ink); }
+  .btn-ghost { @apply text-soft; --fill: #1b24270f; --fill-text: var(--color-ink); }
+}
+
+/* Button motion: a fill that grows from where the pointer came in, a soft
+   sheen, a press, and icons that lean toward the direction of travel. */
+@layer components {
+  :is(.btn, .btn-dark, .btn-coral, .btn-light, .btn-ghost)::before {
+    content: ""; position: absolute; z-index: -1; left: var(--x, 50%); top: var(--y, 50%);
+    width: var(--d, 260px); height: var(--d, 260px); margin: calc(var(--d, 260px) / -2) 0 0 calc(var(--d, 260px) / -2);
+    border-radius: 50%; background: var(--fill); scale: 0; transition: scale .6s var(--ease-out-expo);
+  }
+  :is(.btn, .btn-dark, .btn-coral, .btn-light, .btn-ghost)::after {
+    content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+    background: linear-gradient(105deg, transparent 35%, #ffffff40 50%, transparent 65%); translate: 110% 0;
+  }
+  @media (hover: hover) {
+    :is(.btn-dark, .btn-coral, .btn-light, .btn-ghost):hover::before { scale: 1; }
+    :is(.btn-dark, .btn-coral, .btn-light, .btn-ghost):hover { color: var(--fill-text); }
+    .btn-light:hover { border-color: var(--color-ink); }
+    :is(.btn-dark, .btn-coral, .btn-light):hover { background-color: var(--fill); transition-delay: 0s, .35s, 0s, 0s, 0s, 0s; }
+    :is(.btn-dark, .btn-coral):hover::after { translate: -110% 0; transition: translate .9s var(--ease-out-expo) .05s; }
+    :is(.btn-dark, .btn-coral):hover { box-shadow: 0 14px 34px -14px #1b2427aa; }
+    :is(.btn, .btn-dark, .btn-coral, .btn-light, .btn-ghost):hover svg:last-child:not(:only-child) { translate: -4px 0; }
+  }
+  :is(.btn, .btn-dark, .btn-coral, .btn-light, .btn-ghost) svg { transition: translate .45s var(--ease-out-expo); }
+  :is(.btn, .btn-dark, .btn-coral, .btn-light, .btn-ghost):active { scale: .965; }
+  .btn-ghost::after { display: none; }
+  .field { @apply grid gap-2; }
+  .field > span { @apply text-sm font-semibold; }
+  .input { @apply w-full min-h-12 rounded-2xl bg-white border border-line px-4 text-base outline-none transition focus:border-ink/50 focus:ring-4 focus:ring-ink/5; }
+  .panel { @apply bg-white rounded-[28px] border border-line; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold; }
+  .h-serif { @apply font-serif font-bold; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+@layer components {
+  .skel { background: linear-gradient(100deg, #1b24270c 30%, #1b242718 50%, #1b24270c 70%); background-size: 300% 100%; animation: skel 1.6s ease-in-out infinite; }
+}
+@keyframes skel { from { background-position: 100% 0 } to { background-position: -100% 0 } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none } }
+
+/* photo behind the top of the in-app pages: sits on the left and fades out toward the title (RTL) */
+.photo-band { position: absolute; inset: 0 0 auto 0; height: 520px; z-index: -1; overflow: hidden; pointer-events: none; }
+.photo-band-img { position: absolute; inset: 0 auto 0 0; width: 62%; background: center / cover no-repeat; }
+.photo-band-shade { position: absolute; inset: 0;
+  background: linear-gradient(270deg, var(--color-paper) 38%, #fbf7f0cc 55%, #fbf7f000 85%),
+              linear-gradient(180deg, transparent 55%, var(--color-paper) 96%); }
+@media (max-width: 1023px) {
+  .photo-band { height: 340px; }
+  .photo-band-img { width: 100%; }
+  .photo-band-shade { background: linear-gradient(180deg, #fbf7f099 0%, #fbf7f0cc 55%, var(--color-paper) 100%); }
+}
+@media (prefers-reduced-motion: reduce) { .photo-band-img { transform: none !important; } }

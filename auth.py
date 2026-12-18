@@ -42,9 +42,11 @@ def init_auth_db():
                 username TEXT NOT NULL UNIQUE,
                 display_name TEXT NOT NULL,
                 password_hash TEXT NOT NULL,
-                role TEXT NOT NULL CHECK(role IN ('admin','restaurant')),
+                role TEXT NOT NULL CHECK(role IN ('admin','restaurant','charity')),
                 active INTEGER NOT NULL DEFAULT 1,
-                created_at REAL NOT NULL
+                created_at REAL NOT NULL,
+                approved INTEGER NOT NULL DEFAULT 1,
+                place_id TEXT
             );
             CREATE TABLE IF NOT EXISTS auth_sessions (
                 token_hash TEXT PRIMARY KEY,
@@ -63,6 +65,46 @@ def init_auth_db():
         if 'owner_user_id' not in columns:
             con.execute('ALTER TABLE donations ADD COLUMN owner_user_id INTEGER REFERENCES users(id)')
         con.execute('CREATE INDEX IF NOT EXISTS donations_owner_idx ON donations(owner_user_id)')
+    _upgrade_users()
+
+
+def _upgrade_users():
+    """Older databases: allow charity accounts, add approval and the charity's place.
+
+    The old CHECK cannot be changed with ALTER TABLE, so the table is rebuilt with the
+    same ids. Foreign keys are off for this one connection, as SQLite's guide for this
+    kind of change says, and checked again before committing.
+    """
+    con = sqlite3.connect(database.DB_PATH, timeout=10)
+    try:
+        row = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
+        if row is None or "'charity'" in row[0]:
+            return
+        con.execute('PRAGMA foreign_keys = OFF')
+        con.execute('BEGIN IMMEDIATE')
+        con.execute('''CREATE TABLE users_v2 (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL UNIQUE,
+            display_name TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('admin','restaurant','charity')),
+            active INTEGER NOT NULL DEFAULT 1,
+            created_at REAL NOT NULL,
+            approved INTEGER NOT NULL DEFAULT 1,
+            place_id TEXT)''')
+        con.execute('INSERT INTO users_v2(id,username,display_name,password_hash,role,active,created_at) '
+                    'SELECT id,username,display_name,password_hash,role,active,created_at FROM users')
+        con.execute('DROP TABLE users')
+        con.execute('ALTER TABLE users_v2 RENAME TO users')
+        if con.execute('PRAGMA foreign_key_check').fetchone():
+            raise sqlite3.DatabaseError('users upgrade broke a reference')
+        con.execute('COMMIT')
+    except Exception:
+        if con.in_transaction:
+            con.execute('ROLLBACK')
+        raise
+    finally:
+        con.close()
 
 
 def username_key(value):
@@ -109,9 +151,9 @@ def actor(con):
     token = _session.get()
     if not isinstance(token, str):
         raise AccessDenied('سجّل الدخول للمتابعة.')
-    row = con.execute('''SELECT u.id,u.username,u.display_name,u.role
+    row = con.execute('''SELECT u.id,u.username,u.display_name,u.role,u.place_id
         FROM auth_sessions s JOIN users u ON u.id=s.user_id
-        WHERE s.token_hash=? AND s.expires_at>? AND u.active=1''',
+        WHERE s.token_hash=? AND s.expires_at>? AND u.active=1 AND u.approved=1''',
         (_token_hash(token), time.time())).fetchone()
     if row is None:
         raise AccessDenied('انتهت الجلسة؛ سجّل الدخول مرة أخرى.')
@@ -143,6 +185,12 @@ def require_allocation(con, allocation_id):
     if row is None:
         actor(con)
         raise AccessDenied('الحجز غير متاح لهذا الحساب.')
+    user = actor(con)
+    if user['role'] == 'charity':
+        need = con.execute('SELECT place_id FROM beneficiary_needs WHERE id=?', (row['need_id'],)).fetchone()
+        if need is None or not user['place_id'] or need['place_id'] != user['place_id']:
+            raise AccessDenied('الحجز غير متاح لهذا الحساب.')
+        return dict(row)
     require_donation(con, row['donation_id'])
     return dict(row)
 
@@ -175,11 +223,13 @@ def login(username, password):
     matched = password_matches(password, encoded)
     if not row or not matched or not row['active']:
         raise ValueError('اسم المستخدم أو كلمة المرور غير صحيحة.')
+    if not row['approved']:
+        raise ValueError('حسابك اتسجّل ومستني موافقة الإدارة. هتقدر تدخل أول ما يتوافق عليه.')
     token = secrets.token_urlsafe(32)
     with database.get_connection() as con:
         con.execute('BEGIN IMMEDIATE')
-        latest = con.execute('SELECT active,password_hash FROM users WHERE id=?', (row['id'],)).fetchone()
-        if not latest['active'] or latest['password_hash'] != encoded:
+        latest = con.execute('SELECT active,approved,password_hash FROM users WHERE id=?', (row['id'],)).fetchone()
+        if not latest['active'] or not latest['approved'] or latest['password_hash'] != encoded:
             raise AccessDenied('انتهت الجلسة؛ سجّل الدخول مرة أخرى.')
         con.execute('DELETE FROM auth_attempts WHERE bucket=?', (bucket,))
         con.execute('DELETE FROM auth_sessions WHERE expires_at<=?', (time.time(),))
@@ -193,9 +243,20 @@ def logout(token):
             con.execute('DELETE FROM auth_sessions WHERE token_hash=?', (_token_hash(token),))
 
 
-def register_restaurant(username, display_name, password):
+def register_restaurant(username, display_name, password, kind='restaurant', place_id=None):
+    """New accounts wait for the administrator's approval before they can sign in."""
+    if kind not in ('restaurant', 'charity'):
+        raise ValueError('نوع الحساب غير صحيح.')
     username = username_key(username)
     display_name = str(display_name).strip()
+    if kind == 'charity':
+        import beneficiary_needs
+        place = next((p for p in beneficiary_needs.get_beneficiaries() if p['place_id'] == place_id), None)
+        if place is None:
+            raise ValueError('اختار الجمعية من القائمة.')
+        display_name = place['name']
+    else:
+        place_id = None
     if not 2 <= len(display_name) <= 100:
         raise ValueError('اكتب اسمًا من حرفين إلى 100 حرف.')
     with database.get_connection() as con:
@@ -210,8 +271,10 @@ def register_restaurant(username, display_name, password):
             raise ValueError('حساب الإدارة لم يتم تجهيزه بعد.')
         if con.execute('SELECT 1 FROM users WHERE username=?', (username,)).fetchone():
             raise ValueError('اسم المستخدم مستخدم بالفعل.')
-        return con.execute('''INSERT INTO users(username,display_name,password_hash,role,created_at)
-            VALUES(?,?,?,'restaurant',?)''', (username, display_name, encoded, time.time())).lastrowid
+        if place_id and con.execute("SELECT 1 FROM users WHERE role='charity' AND place_id=?", (place_id,)).fetchone():
+            raise ValueError('الجمعية دي ليها حساب بالفعل. لو ده حسابكم ونسيتوا بياناته، اطلبوا إعادة تعيين كلمة المرور.')
+        return con.execute('''INSERT INTO users(username,display_name,password_hash,role,created_at,approved,place_id)
+            VALUES(?,?,?,?,?,0,?)''', (username, display_name, encoded, kind, time.time(), place_id)).lastrowid
 
 
 def change_password(old, new):
@@ -244,18 +307,20 @@ def confirm_password(password):
 def list_restaurants():
     with database.get_connection() as con:
         require_admin(con)
-        return [dict(r) for r in con.execute("SELECT id,username,display_name,active FROM users WHERE role='restaurant' ORDER BY id DESC")]
+        return [dict(r) for r in con.execute("SELECT id,username,display_name,active,approved,role,place_id,created_at FROM users WHERE role IN ('restaurant','charity') ORDER BY approved ASC, id DESC")]
 
 
-def manage_restaurant(user_id, *, active, new_password=None):
+def manage_restaurant(user_id, *, active, new_password=None, approve=False):
     encoded = password_hash(new_password) if new_password else None
     with database.get_connection() as con:
         con.execute('BEGIN IMMEDIATE')
         require_admin(con)
-        row = con.execute("SELECT id FROM users WHERE id=? AND role='restaurant'", (user_id,)).fetchone()
+        row = con.execute("SELECT id FROM users WHERE id=? AND role IN ('restaurant','charity')", (user_id,)).fetchone()
         if row is None:
             raise ValueError('الحساب غير موجود.')
         con.execute('UPDATE users SET active=? WHERE id=?', (int(bool(active)), user_id))
+        if approve:
+            con.execute('UPDATE users SET approved=1 WHERE id=?', (user_id,))
         if encoded:
             con.execute('UPDATE users SET password_hash=? WHERE id=?', (encoded, user_id))
         con.execute('DELETE FROM auth_sessions WHERE user_id=?', (user_id,))

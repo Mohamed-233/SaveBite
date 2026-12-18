@@ -202,11 +202,14 @@ def nearest_node(graph, point, max_distance=250):
     return node, distance
 
 
-def astar(graph, start, goal):
-    """A* with re-opening and exact incoming-edge state; never mutates the graph."""
+def _astar_search(graph, start, goal, *, previous=None, incoming=None,
+                  banned_nodes=frozenset(), banned_edges=frozenset()):
+    """A* search with optional Yen spur constraints; graph is never mutated."""
     if start not in graph.nodes or goal not in graph.nodes:
         raise RoutingError("نقطة البداية أو النهاية مش موجودة في شبكة الشوارع.")
-    initial = (None, start, None)
+    if start in banned_nodes or goal in banned_nodes:
+        raise RoutingError("لا يوجد مسار بديل صالح تحت القيود الحالية.")
+    initial = (previous, start, incoming)
     queue, serial = [], itertools.count()
     distances, parents = {initial: 0.0}, {}
     heapq.heappush(queue, (metres(graph.nodes[start], graph.nodes[goal]), 0.0, next(serial), initial))
@@ -216,16 +219,19 @@ def astar(graph, start, goal):
         if cost != distances.get(state):
             continue
         expanded += 1
-        previous, node, incoming = state
+        prev_node, node, incoming_way = state
         if node == goal:
             edges, nodes = [], [node]
             while state in parents:
                 state, edge = parents[state]
                 edges.append(edge)
                 nodes.append(state[1])
-            return {"nodes": nodes[::-1], "edges": edges[::-1], "distance_m": cost, "expanded": expanded}
+            return {"nodes": nodes[::-1], "edges": edges[::-1],
+                    "distance_m": cost, "expanded": expanded}
         for edge in graph.adjacency.get(node, ()):
-            if not graph.turn_allowed(previous, node, incoming, edge):
+            if edge.to in banned_nodes or (node, edge.to, edge.way) in banned_edges:
+                continue
+            if not graph.turn_allowed(prev_node, node, incoming_way, edge):
                 continue
             if not math.isfinite(edge.length) or edge.length < 0:
                 raise RoutingError("وزن طريق غير صالح؛ تم إيقاف الحساب.")
@@ -239,6 +245,81 @@ def astar(graph, start, goal):
     raise RoutingError("مفيش طريق متصل ومسموح في الشبكة الحالية بين النقطتين. لم يتم استبداله بخط مستقيم.")
 
 
+def astar(graph, start, goal):
+    """Return the shortest legal road path using A*."""
+    return _astar_search(graph, start, goal)
+
+
+def _path_signature(path):
+    return tuple((u, edge.to, edge.way)
+                 for u, edge in zip(path["nodes"], path["edges"]))
+
+
+def alternative_routes(graph, start, goal, limit=3):
+    """Return up to `limit` loopless alternatives ordered by road distance.
+
+    Yen's K-shortest loopless paths algorithm generates alternatives; each spur
+    path is found with the project's A* implementation and the same turn rules.
+    """
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
+        raise RoutingError("عدد المسارات البديلة لازم يكون من 1 إلى 10.")
+    shortest = astar(graph, start, goal)
+    accepted = [shortest]
+    accepted_signatures = {_path_signature(shortest)}
+    candidates, candidate_signatures = [], set()
+    serial = itertools.count()
+
+    for _ in range(1, limit):
+        previous_path = accepted[-1]
+        for spur_index in range(len(previous_path["nodes"]) - 1):
+            root_nodes = previous_path["nodes"][:spur_index + 1]
+            root_edges = previous_path["edges"][:spur_index]
+            spur_node = root_nodes[-1]
+            banned_edges = set()
+
+            for path in accepted:
+                if (len(path["nodes"]) > spur_index
+                        and path["nodes"][:spur_index + 1] == root_nodes
+                        and _path_signature(path)[:spur_index] == _path_signature(previous_path)[:spur_index]):
+                    edge = path["edges"][spur_index]
+                    banned_edges.add((spur_node, edge.to, edge.way))
+
+            banned_nodes = set(root_nodes[:-1])
+            previous_node = root_nodes[-2] if spur_index else None
+            incoming_way = root_edges[-1].way if spur_index else None
+            try:
+                spur_path = _astar_search(
+                    graph, spur_node, goal, previous=previous_node,
+                    incoming=incoming_way, banned_nodes=banned_nodes,
+                    banned_edges=banned_edges)
+            except RoutingError:
+                continue
+
+            combined_nodes = root_nodes[:-1] + spur_path["nodes"]
+            combined_edges = root_edges + spur_path["edges"]
+            candidate = {
+                "nodes": combined_nodes,
+                "edges": combined_edges,
+                "distance_m": sum(edge.length for edge in combined_edges),
+                "expanded": spur_path["expanded"],
+            }
+            signature = _path_signature(candidate)
+            if signature in accepted_signatures or signature in candidate_signatures:
+                continue
+            candidate_signatures.add(signature)
+            heapq.heappush(candidates, (candidate["distance_m"], next(serial), candidate))
+
+        if not candidates:
+            break
+        _, _, next_path = heapq.heappop(candidates)
+        signature = _path_signature(next_path)
+        candidate_signatures.discard(signature)
+        accepted_signatures.add(signature)
+        accepted.append(next_path)
+
+    return accepted
+
+
 def route_points(graph, origin, destination):
     origin, destination = coordinate(origin), coordinate(destination)
     start, start_gap = nearest_node(graph, origin)
@@ -248,3 +329,77 @@ def route_points(graph, origin, destination):
         "origin_gap_m": start_gap, "destination_gap_m": goal_gap,
         "origin": origin, "destination": destination})
     return result
+
+
+def _bearing_degrees(a, b):
+    """Initial compass bearing from coordinate a to b, clockwise from north."""
+    lat1, lon1 = map(math.radians, a)
+    lat2, lon2 = map(math.radians, b)
+    delta_lon = lon2 - lon1
+    y = math.sin(delta_lon) * math.cos(lat2)
+    x = math.cos(lat1) * math.sin(lat2) - math.sin(lat1) * math.cos(lat2) * math.cos(delta_lon)
+    return (math.degrees(math.atan2(y, x)) + 360) % 360
+
+
+def route_directions(route, language="ar"):
+    """Build simple street-by-street guidance from the actual route edges."""
+    nodes = route.get("nodes", [])
+    edges = route.get("edges", [])
+    coordinates = route.get("coordinates", [])
+    if not edges or len(nodes) != len(edges) + 1 or len(coordinates) != len(nodes):
+        return []
+
+    def turn_at(edge_index):
+        incoming = _bearing_degrees(coordinates[edge_index - 1], coordinates[edge_index])
+        outgoing = _bearing_degrees(coordinates[edge_index], coordinates[edge_index + 1])
+        return (outgoing - incoming + 540) % 360 - 180
+
+    # Merge adjacent OSM edge fragments on the same street unless the route
+    # makes a real turn at their shared node.
+    groups = []
+    for index, edge in enumerate(edges):
+        street = (edge.name or "").strip() or ("Unnamed road" if language == "en" else "شارع بدون اسم مسجل")
+        same_street_continuation = False
+        if groups and groups[-1]["street"] == street:
+            same_street_continuation = abs(turn_at(index)) < 25
+        if same_street_continuation:
+            groups[-1]["end"] = index + 1
+            groups[-1]["distance_m"] += edge.length
+        else:
+            groups.append({"street": street, "start": index, "end": index + 1,
+                           "distance_m": edge.length})
+
+    directions = []
+    for number, group in enumerate(groups):
+        if number == 0:
+            action = "Start on" if language == "en" else "ابدأ السير في"
+        else:
+            change = turn_at(group["start"])
+            if abs(change) < 25:
+                action = "Continue onto" if language == "en" else "استمر إلى"
+            elif abs(change) > 155:
+                action = "Make a U-turn onto" if language == "en" else "اعمل دورانًا للخلف إلى"
+            elif change > 0:
+                action = "Turn right onto" if language == "en" else "انعطف يمينًا إلى"
+            else:
+                action = "Turn left onto" if language == "en" else "انعطف يسارًا إلى"
+        directions.append({"action": action, "street": group["street"],
+                           "distance_m": group["distance_m"]})
+    return directions
+
+
+def alternative_route_points(graph, origin, destination, limit=3):
+    """Snap endpoints once and return up to `limit` distinct routes, shortest first."""
+    origin, destination = coordinate(origin), coordinate(destination)
+    start, start_gap = nearest_node(graph, origin)
+    goal, goal_gap = nearest_node(graph, destination)
+    routes = alternative_routes(graph, start, goal, limit=limit)
+    for route in routes:
+        route.update({
+            "coordinates": [graph.nodes[n] for n in route["nodes"]],
+            "origin_gap_m": start_gap,
+            "destination_gap_m": goal_gap,
+            "origin": origin,
+            "destination": destination,
+        })
+    return routes

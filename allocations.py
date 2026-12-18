@@ -41,7 +41,9 @@ def list_allocations(donation_id=None):
     with database.get_connection() as con:
         user = auth.actor(con)
         clauses, params = [], []
-        if user['role'] != 'admin':
+        if user['role'] == 'charity':
+            clauses.append('a.need_id IN (SELECT id FROM beneficiary_needs WHERE place_id=?)'); params.append(user['place_id'] or '')
+        elif user['role'] != 'admin':
             clauses.append('d.owner_user_id=?'); params.append(user['id'])
         if donation_id is not None:
             auth.require_donation(con, donation_id)

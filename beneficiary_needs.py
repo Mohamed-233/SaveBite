@@ -104,8 +104,13 @@ def remaining_need(row):
 def list_needs():
     with connection() as con:
         user = auth.actor(con)
-        where = " WHERE status='active' AND confirmed=1" if user['role'] != 'admin' else ''
-        rows = con.execute("SELECT * FROM beneficiary_needs"+where+" ORDER BY updated_at DESC, id DESC").fetchall()
+        if user['role'] == 'admin':
+            where, params = '', ()
+        elif user['role'] == 'charity':
+            where, params = " WHERE place_id=?", (user['place_id'] or '',)
+        else:
+            where, params = " WHERE status='active' AND confirmed=1", ()
+        rows = con.execute("SELECT * FROM beneficiary_needs"+where+" ORDER BY updated_at DESC, id DESC", params).fetchall()
     result = []
     for row in rows:
         item = dict(row)
@@ -171,7 +176,10 @@ def save_need(*, place_id, address, category, people, meals_requested, urgency,
     )
     with connection() as con:
         con.execute("BEGIN IMMEDIATE")
-        auth.require_admin(con)
+        user = auth.actor(con)
+        # the administrator manages every charity's needs; a charity manages its own
+        if user['role'] != 'admin' and not (user['role'] == 'charity' and user['place_id'] == place_id):
+            raise auth.AccessDenied("هذه العملية متاحة للإدارة فقط.")
         current = con.execute("SELECT id, revision, meals_reserved FROM beneficiary_needs WHERE place_id=?", (place_id,)).fetchone()
         if current is None:
             if expected_revision is not None:

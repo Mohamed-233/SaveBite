@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 
 # ---------- Validation limits ----------
@@ -6,6 +6,7 @@ MIN_MEALS = 1
 MAX_MEALS = 10000
 MAX_NAME_LENGTH = 100
 MAX_ADDRESS_LENGTH = 300
+MAX_PICKUP_DAYS = 7  # surplus food does not keep; a pickup must be within a week
 
 
 def validate_donation(
@@ -66,5 +67,7 @@ def validate_donation(
     # Pickup deadline uses local device time.
     if deadline <= datetime.now():
         errors.append(("donation.error.deadline_future", {}))
+    elif deadline > datetime.now() + timedelta(days=MAX_PICKUP_DAYS):
+        errors.append(("donation.error.deadline_far", {"maximum": MAX_PICKUP_DAYS}))
 
     return errors

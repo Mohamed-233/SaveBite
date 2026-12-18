@@ -3,16 +3,20 @@ from pathlib import Path
 from datetime import datetime,timedelta
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-import auth,database,workflow,allocations,beneficiary_needs as needs,data_reset
+import auth,database,workflow,allocations,beneficiary_needs as needs,data_reset,notifications
 
 class Product(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();database.DATA_DIR=Path(self.tmp.name);database.DB_PATH=database.DATA_DIR/'savebite.db'
-  database.init_db();auth.init_auth_db();workflow.init_workflow_db()
+  database.init_db();auth.init_auth_db();workflow.init_workflow_db();notifications.init_notifications_db()
   auth.local_admin_setup('admin','Manager','AdminPassword123!')
   self.admin=auth.login('admin','AdminPassword123!')
   self.aid=auth.register_restaurant('alpha','Alpha','RestaurantAlpha123!')
   self.bid=auth.register_restaurant('bravo','Bravo','RestaurantBravo123!')
+  # new accounts wait for approval
+  with self.assertRaises(ValueError):auth.login('alpha','RestaurantAlpha123!')
+  with auth.use_session(self.admin):
+   for uid in (self.aid,self.bid):auth.manage_restaurant(uid,active=True,approve=True)
   self.a=auth.login('alpha','RestaurantAlpha123!');self.b=auth.login('bravo','RestaurantBravo123!')
   self.deadline=datetime.now()+timedelta(hours=6)
  def tearDown(self):self.tmp.cleanup()

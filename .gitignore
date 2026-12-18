@@ -1,7 +1,16 @@
+# Python
 .venv/
-data/
 __pycache__/
 *.pyc
+.pytest_cache/
+
+# Local data (the road snapshot is part of the app, the database and photos are not)
+data/*
+!data/nasr_city_roads_v1.json.gz
+
+# Site
+web/node_modules/
+
+# Secrets
 .env
 .env.*
-.streamlit/secrets.toml

@@ -1,0 +1,1 @@
+import{j as e,P as r}from"./index-DfKc47pI.js";import{Needs as t}from"./Admin-BPfyT2JN.js";import"./SearchBox-Du9-sa2X.js";function o(){return e.jsxs(e.Fragment,{children:[e.jsx(r,{kicker:"احتياجاتنا",title:"محتاجين إيه؟",children:"كل ما الاحتياج يبقى محدّث، المطاعم القريبة هتلاقيكم أسرع في الترشيحات."}),e.jsx(t,{own:!0})]})}export{o as default};

@@ -1,3 +1,4 @@
+import os
 import auth
 import math
 import sqlite3
@@ -8,7 +9,8 @@ from pathlib import Path
 
 # ---------- Configuration ----------
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
+# On a server, point SAVEBITE_DATA_DIR at a disk that survives restarts.
+DATA_DIR = Path(os.environ.get("SAVEBITE_DATA_DIR") or BASE_DIR / "data")
 DB_PATH = DATA_DIR / "savebite.db"
 
 DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -98,40 +100,40 @@ def insert_donation_record(
     address = address.strip()
 
     if not donor_name or not food_type or not address:
-        raise ValueError("Required fields cannot be empty.")
+        raise ValueError("فيه بيانات مطلوبة فاضية.")
 
     if isinstance(meals, bool) or not isinstance(meals, int) or meals < 1:
-        raise ValueError("Meals must be a positive integer.")
+        raise ValueError("عدد الوجبات لازم يكون رقم أكبر من صفر.")
 
     if (latitude is None) != (longitude is None):
-        raise ValueError("Both pickup coordinates are required together.")
+        raise ValueError("مكان الاستلام ناقص.")
     if latitude is not None:
         if isinstance(latitude, bool) or isinstance(longitude, bool):
-            raise ValueError("Invalid pickup coordinates.")
+            raise ValueError("مكان الاستلام مش صحيح.")
         try:
             latitude, longitude = float(latitude), float(longitude)
         except (TypeError, ValueError, OverflowError):
-            raise ValueError("Invalid pickup coordinates.") from None
+            raise ValueError("مكان الاستلام مش صحيح.") from None
         if (not math.isfinite(latitude) or not math.isfinite(longitude)
                 or not -90 <= latitude <= 90 or not -180 <= longitude <= 180):
-            raise ValueError("Invalid pickup coordinates.")
+            raise ValueError("مكان الاستلام مش صحيح.")
     pickup_place_id = pickup_place_id.strip() if pickup_place_id else None
     pickup_place_name = pickup_place_name.strip() if pickup_place_name else None
     location_source = location_source.strip() if location_source else None
     if bool(pickup_place_id) != bool(pickup_place_name):
-        raise ValueError("Pickup place ID and name must be supplied together.")
+        raise ValueError("بيانات مكان الاستلام ناقصة.")
     if (pickup_place_id or pickup_confirmed) and latitude is None:
-        raise ValueError("A selected pickup place needs coordinates.")
+        raise ValueError("مكان الاستلام ناقصه الموقع على الخريطة.")
     if not isinstance(pickup_confirmed, bool):
-        raise ValueError("Pickup confirmation must be boolean.")
+        raise ValueError("أكّد مكان الاستلام.")
 
     if food_category is not None and food_category not in {"cooked", "bakery", "produce", "packaged", "other"}:
-        raise ValueError("Invalid food category.")
+        raise ValueError("نوع الأكل مش صحيح.")
 
     now = datetime.now()
 
     if deadline <= now:
-        raise ValueError("Pickup deadline must be in the future.")
+        raise ValueError("آخر ميعاد استلام لازم يكون بعد دلوقتي.")
 
     created_at = now.strftime(DATETIME_FORMAT)
     deadline_text = deadline.strftime(DATETIME_FORMAT)

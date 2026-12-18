@@ -1,306 +1,265 @@
 <p align="center">
-  <img src="assets/savebite-logo.svg" alt="SaveBite" width="240">
+  <img src="docs/screenshots/hero.jpg" alt="SaveBite: a delivery route on the 3D map of Nasr City, next to a donation and its recommended charities" width="100%">
 </p>
 
-<h1 align="center">Good food. Better shared.</h1>
+<h1 align="center">SaveBite</h1>
 
 <p align="center">
-  A food rescue platform for Nasr City, Cairo.<br>
-  Match surplus meals with recipient needs, reserve quantities, and follow delivery from pickup to handover.
+  <b>Surplus restaurant food, delivered to the charities that need it today.</b><br>
+  A food-rescue platform for Nasr City, Cairo: restaurants post leftover meals, charities post their needs,<br>
+  SaveBite ranks who should receive each donation and plans the drive with a hand-written A* on real streets.
 </p>
 
 <p align="center">
   <a href="https://github.com/Mohamed-233/SaveBite/actions/workflows/tests.yml"><img src="https://github.com/Mohamed-233/SaveBite/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12">
-  <img src="https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white" alt="Streamlit">
+  <img src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB" alt="React 19">
+  <img src="https://img.shields.io/badge/Three.js-000000?logo=threedotjs&logoColor=white" alt="Three.js">
+  <img src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white" alt="Docker ready">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green" alt="License: MIT"></a>
 </p>
 
 <p align="center">
-  <a href="#quick-start-windows">Quick start</a> ·
-  <a href="#how-to-use-savebite">User guide</a> ·
-  <a href="#how-matching-and-routing-work">Algorithms</a> ·
-  <a href="#troubleshooting">Troubleshooting</a>
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#deploy-online">Deploy</a> ·
+  <a href="#project-structure">Structure</a>
 </p>
 
-<p align="center">
-  <img src="assets/food-sharing.png" alt="Illustration of freshly prepared meals being shared" width="820">
-  <br>
-  <sub>Food-sharing illustration used in the application.</sub>
-</p>
+---
 
-## What is SaveBite?
+## Why SaveBite?
 
-SaveBite helps restaurants and food donors redirect surplus meals to charities and care organizations. Instead of choosing a recipient by distance alone, it checks food compatibility and current needs, then ranks eligible recipients by priority. After a reservation is confirmed, the app can calculate a delivery route using A* on an OpenStreetMap road graph.
+Restaurants throw away cooked food every night while care homes and charities a few streets away are short of meals. SaveBite connects the two in the same day:
 
-**This repository contains a locally run Streamlit application.** Downloading the project gives you your own instance with a new local database; it does not connect you to another user's accounts or donations. There is no hosted public demo in this release.
+1. A **restaurant** posts what is left, how many meals, and until when it can be picked up.
+2. **Charities** keep their real needs up to date: people served, meals, urgency, food types and deadline.
+3. SaveBite **ranks the eligible charities** with a transparent score and proposes a quantity.
+4. The restaurant **reserves** meals for a charity, gets **three alternative routes** with turn-by-turn directions, and follows the delivery until it is handed over.
 
 ## Features
 
-- **Restaurant and administrator accounts** with different permissions.
-- **Donation management** with food category, meal quantity, pickup location, and collection deadline.
-- **Recipient needs** recorded and maintained by the administrator.
-- **Explainable priority matching** based on urgency, deadline, people served, unmet demand, and proximity.
-- **Atomic reservations** that update donation and recipient balances together.
-- **A* route planning** on a directed street network, with supported access and turn restrictions.
-- **Delivery tracking** for reserved, in-transit, delivered, and cancelled bookings.
-- **A Nasr City map** with searchable places and consistent restaurant/recipient marker colors.
-- **Arabic and English interfaces**, responsive layouts, and light animations.
-- **Activity reset with an automatic backup**, available only to the administrator.
+| | |
+| --- | --- |
+| **Three roles** | Administrator, restaurant and charity accounts. New accounts wait for admin approval; everyone sees only their own records. |
+| **Donations** | Pick the branch from 1,292 Nasr City restaurants, food category, meals, deadline and an optional photo. |
+| **Needs** | Charities and care homes publish people served, meals, urgency, accepted food types and a deadline. |
+| **Explainable ranking** | Every recommendation shows its score (0–100) and why: urgency, time left, people, unmet meals, distance. |
+| **Atomic reservations** | Donation balance and charity need change together in one transaction, with replay-safe request tokens. |
+| **A\* routing** | Hand-written A* on a cached OpenStreetMap road graph, respecting one-way streets, access and turn restrictions. |
+| **Route view** | Three alternative routes, turn-by-turn directions in Arabic and a playback of the drive on the 3D map. |
+| **Delivery lifecycle** | Reserved → on the way → delivered (or cancelled, which restores quantities exactly once). |
+| **3D city** | The landing page and maps render Nasr City's buildings and streets with Three.js. |
+| **Admin tools** | Needs management, account approval, reports with CSV export, and a data reset that backs up the database first. |
+| **Notifications** | An in-site bell for new reservations, approvals and status changes. |
+| **Security** | Hashed passwords, HTTP-only session cookies, request throttling and a custom header against cross-site requests. |
 
-## Quick start (Windows)
+## Screenshots
 
-### Before you begin
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/01-landing.jpg" alt="Landing page with the 3D map of Nasr City"><p align="center"><sub><b>Landing</b>: a scroll story over the 3D city</sub></p></td>
+    <td width="50%"><img src="docs/screenshots/02-dashboard.jpg" alt="Restaurant dashboard with live counters and the city map"><p align="center"><sub><b>Dashboard</b>: live counters and open donations on the map</sub></p></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/03-new-donation.jpg" alt="New donation form with the restaurant picker"><p align="center"><sub><b>New donation</b>: three short steps</sub></p></td>
+    <td><img src="docs/screenshots/04-recommendations.jpg" alt="Donation page with ranked charities"><p align="center"><sub><b>Recommendations</b>: ranked charities with their score</sub></p></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/05-route.jpg" alt="Route view with alternative routes and directions"><p align="center"><sub><b>Route</b>: A* alternatives, directions and playback</sub></p></td>
+    <td><img src="docs/screenshots/06-admin.jpg" alt="Admin dashboard with charity needs"><p align="center"><sub><b>Admin</b>: needs, accounts, reports and data</sub></p></td>
+  </tr>
+</table>
 
-You need:
+<sub>Screenshots were taken on a local copy filled with demo data.</sub>
 
-- **Python** installed; Python **3.12 is the recommended starting version** and was used in development checks.
-- The **Python Launcher** (`py` command) for the Windows starter scripts.
-- An **internet connection** to install dependencies and load map services and the first street-network download.
+## Quick start
 
-You can install Python from [python.org](https://www.python.org/downloads/). Git is optional if you download the ZIP.
+### Requirements
 
-### 1. Get the project
+| Tool | Version | Needed for |
+| --- | --- | --- |
+| [Python](https://www.python.org/downloads/) | 3.12 recommended (3.10+) | the server |
+| [Node.js](https://nodejs.org/) | 20+ | **optional**, only to rebuild the site; `web/dist` ships ready-built |
+| Git | any | optional, you can download the ZIP instead |
 
-On this repository page, select **Code → Download ZIP**, then extract the archive.
-
-Alternatively, if Git is installed:
+### 1. Get the code
 
 ```bash
 git clone https://github.com/Mohamed-233/SaveBite.git
 cd SaveBite
 ```
 
-### 2. Start the app
+Or click **Code → Download ZIP** on this page and extract it.
 
-Open the extracted project folder and double-click:
+### 2. Run it
 
-```text
-RUN_SAVEBITE.bat
-```
+**Windows:** double-click **`RUN_SAVEBITE.bat`**.
 
-The starter script creates a virtual environment, installs the required packages when needed, and starts the application.
+It creates a virtual environment, installs the packages, asks you to create the first administrator, and opens <http://127.0.0.1:8000>.
 
-### 3. Create your administrator account
-
-On the first run, enter:
-
-| Prompt | What to enter |
-| --- | --- |
-| `Admin username` | Your chosen username: 3–50 characters using English letters, digits, `.`, `_`, or `-`. |
-| `Display name` | The name you want to display in the app. |
-| `Password` | A password containing 12–128 characters. |
-| `Repeat password` | The same password again. |
-
-**Password entry is hidden:** no letters, dots, or asterisks appear while you type. This is normal. Type your password and press **Enter**.
-
-When you see `Administrator saved`, sign in using the account you just created. There is no default administrator username or password.
-
-### 4. Open SaveBite
-
-Use the **Local URL** printed in the terminal, such as:
-
-```text
-http://localhost:8501
-```
-
-The port may be different if another application is already using it. **Use the URL actually shown in your terminal and keep that window open while using the app.**
-
-For future sessions, double-click `RUN_SAVEBITE.bat` again. You only create the administrator account on the first run.
-
-<details>
-<summary><strong>Prefer using the terminal?</strong></summary>
-
-From the project folder, run these commands in Windows PowerShell:
-
-```powershell
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe setup_admin.py --ensure
-.\.venv\Scripts\python.exe -m streamlit run app.py
-```
-
-On macOS or Linux, use the manual setup:
+**macOS / Linux / any terminal:**
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python setup_admin.py --ensure
-python -m streamlit run app.py
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python setup_admin.py --ensure     # creates the first administrator
+uvicorn api:app --host 127.0.0.1 --port 8000
 ```
 
-The `.bat` files are Windows-only. The manual macOS/Linux instructions use the same Python entry points; platform-specific behavior should be checked on the target device.
+Then open <http://127.0.0.1:8000>.
 
-</details>
+### 3. Create the administrator
 
-## Who uses the app?
+On the first run you are asked for:
 
-| Role | What they can do |
+| Prompt | What to type |
 | --- | --- |
-| **Administrator** | Record and update recipient needs, review all donations and reservations, manage restaurant accounts, and reset activity data. |
-| **Restaurant / donor** | Create an account, add donations, review recipient suggestions, and manage their own reservations and delivery status. |
-| **Charity / care organization** | Does not need an account in this workflow. The administrator records its reported needs. |
+| `Admin username` | 3–50 characters: English letters, digits, `.` `_` `-` |
+| `Display name` | the name shown in the app |
+| `Password` | 12–128 characters. **Nothing appears while you type, that is normal.** |
 
-Restaurants can access only the donations and reservations belonging to their own account. Selecting a restaurant from the map does not grant access to another account's records.
+There is no default password. To reset it later, run `SETUP_ADMIN.bat` (or `python setup_admin.py`) with the same username.
 
-## How to use SaveBite
+### 4. Try the full flow
 
-### Administrator: prepare recipient needs
+The interface is in Arabic; the steps below give the English meaning of each screen.
 
-1. Sign in using your administrator account.
-2. Open **Administration → Recipient needs**.
-3. Select a charity or care organization.
-4. Enter its actual need, suitable food categories, urgency, number of people, address, and deadline.
-5. Review the details and save the record.
+1. Sign in as the **administrator** and add a charity need (**Admin → Charity needs**).
+2. Sign out, click **Register a restaurant**, then approve the new account from **Admin → Accounts**.
+3. Sign in as the restaurant, click **New donation**, choose the branch and save.
+4. Open the donation, pick a recommended charity and **reserve**.
+5. Open the reservation to see the routes, then mark it **on the way** and **delivered**.
 
-### Restaurant: add and reserve a donation
+Each copy starts with its own empty database in `data/`; nothing is shared with other installs.
 
-1. On the sign-in screen, select **Create restaurant account** and register.
-2. Sign in and open **Add donation**.
-3. Select the pickup restaurant and enter the food category, meal quantity, and pickup deadline.
-4. Review the address and location, confirm the details, and save.
-5. Review the suggested recipient, including any dietary notes. Coordinate pickup with the recipient before confirming the reservation.
+## How it works
 
-A suggestion alone does **not** reserve food. Confirming a reservation updates both the available meals and the recipient's remaining need.
-
-### Track the delivery
-
-Open the registered reservations on the home page:
-
-| Action | When to use it |
-| --- | --- |
-| **View route** | After reserving a donation, to display the planned street route. |
-| **Start delivery** | When the food has been collected and delivery has started. |
-| **Confirm delivery** | After confirming that the recipient received all meals in the reservation. |
-| **Cancel reservation** | After confirming that the meals remain available or have actually been returned to the restaurant. |
-
-Cancellation restores the reserved quantities once. A delivered reservation cannot be cancelled through this workflow.
-
-> **Trying the project for the first time?** Create one recipient need as the administrator, sign out, then use a restaurant account to add a matching donation. Reserve a small quantity and complete the delivery steps.
-
-## How matching and routing work
-
-### Recipient matching: who should receive the food?
-
-SaveBite first checks whether a need is active, confirmed, unexpired, inside the service area, and compatible with the donation's food category. Eligible recipients are then ranked using a transparent weighted score.
-
-| Factor | Maximum contribution |
-| --- | ---: |
-| Urgency | 50 points |
-| Time remaining before the recipient's deadline | 20 points |
-| Number of people served | 15 points |
-| Remaining meal demand | 10 points |
-| Straight-line proximity | 5 points |
-
-The proposed quantity is the smaller of the donation's available meals and the recipient's unmet need. The **Other** food category requires manual review and does not receive automatic recipient recommendations.
-
-**The matching system is rule-based; it is not a trained machine-learning model.** Dietary notes and food suitability still require human review.
-
-### A*: how should the delivery travel?
-
-After a recipient has been selected and a reservation confirmed, A* searches the represented road network using:
+### Architecture
 
 ```text
-f(n) = g(n) + h(n)
+ React + Vite + Tailwind (web/)          FastAPI (api.py)                      SQLite (data/savebite.db)
+ ┌────────────────────────────┐   JSON   ┌──────────────────────────────┐   ┌──────────────────────────┐
+ │ Landing · Dashboard · Maps │ ───────▶ │ auth · donations · needs     │ ─▶│ users, donations, needs, │
+ │ Three.js 3D city           │ ◀─────── │ priority ranking · workflow  │   │ allocations, notifications│
+ └────────────────────────────┘          │ A* routing on cached OSM     │   └──────────────────────────┘
+                                         └──────────────────────────────┘
+                                                       │
+                                     data/nasr_city_roads_v1.json.gz (road snapshot)
 ```
 
-- `g(n)`: distance already travelled along road segments.
-- `h(n)`: great-circle distance from the current road node to the destination.
-- **Objective:** shortest road distance within the filtered graph, rather than live travel time.
+The FastAPI app serves both the JSON API (`/api/...`) and the built site from `web/dist`, so one process is all you run.
 
-The routing model supports road direction and a defined set of access and turn restrictions. It does not calculate traffic, estimated arrival time, or every real-world driving constraint. Dashed endpoint connectors are approximate links to the network and are excluded from the displayed road distance.
+### 1. Who should receive the food? (ranking)
 
-See [DOCTOR_NOTES.md](DOCTOR_NOTES.md) for the detailed algorithm explanation and verification scope.
+A need is eligible only if it is active, not expired, inside the service area and accepts the donation's food type. Eligible needs are then scored out of 100:
 
-## Technology
+| Factor | Max points |
+| --- | ---: |
+| Urgency | 50 |
+| Time left before the charity's deadline | 20 |
+| People served | 15 |
+| Meals still needed | 10 |
+| Straight-line proximity | 5 |
 
-| Area | Tools |
-| --- | --- |
-| Application | Python, Streamlit |
-| Local persistence | SQLite |
-| Maps | Folium, streamlit-folium, OpenStreetMap |
-| Routing | Custom A* implementation with a priority queue |
-| Accounts | Salted scrypt password hashes and expiring server-side sessions |
-| Interface | Custom CSS, SVG branding, Arabic/English localization |
+The proposed quantity is the smaller of the meals available and the meals still needed. This is a **transparent rule-based score, not a trained model**, so every number on the screen can be explained.
 
-## Code guide
+### 2. How should the driver go? (A*)
 
-| File or folder | Purpose |
-| --- | --- |
-| [`app.py`](app.py) | Application entry point and account-aware navigation. |
-| [`auth.py`](auth.py) · [`auth_ui.py`](auth_ui.py) | Authentication, ownership checks, and account screens. |
-| [`database.py`](database.py) · [`beneficiary_needs.py`](beneficiary_needs.py) | Donation storage and recipient needs. |
-| [`priority.py`](priority.py) | Recipient eligibility and weighted ranking. |
-| [`allocations.py`](allocations.py) · [`workflow.py`](workflow.py) | Atomic reservations and delivery transitions. |
-| [`astar_routing.py`](astar_routing.py) · [`routing_data.py`](routing_data.py) | A* search and road-network loading. |
-| [`pages/`](pages/) · [`savebite_ui.py`](savebite_ui.py) | Map, donation, and administration pages. |
-| [`assets/`](assets/) | Brand graphics, illustration, and interface styles. |
-| [`tests/test_accounts.py`](tests/test_accounts.py) · [`verify_astar.py`](verify_astar.py) | Account/workflow tests and offline routing verification. |
+- **Graph:** a directed graph built from a cached OpenStreetMap snapshot of Nasr City, keeping only drivable roads and honouring one-way streets, access tags and turn restrictions.
+- **g(n):** road distance travelled so far, in metres.
+- **h(n):** great-circle distance to the destination. Every edge weighs at least the straight-line distance between its nodes, so the heuristic is **admissible and consistent** and A* returns the shortest route.
+- **Alternatives:** Yen's K-shortest loopless paths algorithm finds two more routes; every spur path is searched with the same A* and turn rules, giving three options shortest-first.
+- **Directions:** consecutive edges on the same street are merged into readable Arabic steps.
+
+`verify_astar.py` checks the implementation offline: 400 random cases against an independent Dijkstra, plus turn-restriction, alternative-route and direction tests.
+
+### 3. Reservations and delivery
+
+Reserving checks both balances, writes the receipt and updates the donation and the need **in one SQLite transaction**. A repeated request with the same token returns the first receipt instead of reserving twice. Cancelling restores the quantities once; a delivered reservation cannot be cancelled.
 
 ## Tests
 
-From the project folder, after installing dependencies:
-
-```powershell
-.\.venv\Scripts\python.exe tests/test_accounts.py
-.\.venv\Scripts\python.exe verify_astar.py
+```bash
+python -m unittest discover -s tests -v   # accounts, permissions, reservations, API
+python verify_astar.py                    # 400 A* cases against Dijkstra
 ```
 
-On macOS/Linux with the virtual environment activated, replace `.\.venv\Scripts\python.exe` with `python`.
+Both run on every push in [GitHub Actions](https://github.com/Mohamed-233/SaveBite/actions/workflows/tests.yml).
 
-- **Account and workflow tests:** temporary test databases for account isolation, authorization, reservations, delivery, cancellation, reset, migration, and concurrency checks.
-- **A* verifier:** 400 synthetic A*/Dijkstra comparisons, plus checks for directed edges, heuristic consistency, one-way travel, and identical start/end nodes. It runs offline using Python's standard library.
+## Deploy online
 
-These tests verify the implemented model; they do not certify live map completeness or every real-world road rule.
+The repository ships a `Dockerfile` (builds the site, then serves it with the API) and a `render.yaml` blueprint.
 
-## Local data and backups
+**Render (render.com)**
 
-The application creates `data/savebite.db` on first setup. User records, road snapshots, and reset backups stay on the computer running that instance.
+1. Fork or push this repository to your GitHub account.
+2. In Render choose **New → Blueprint** and select the repository; it reads `render.yaml`.
+3. Set `SAVEBITE_ADMIN_USER` and `SAVEBITE_ADMIN_PASSWORD` (12+ characters). The first admin is created from them on the first start.
+4. The database and photos live on the attached disk at `/var/data`, so they survive restarts.
 
-Keep the following entries in `.gitignore`:
+**Any Docker host**
 
-```gitignore
-.venv/
-data/
-__pycache__/
-*.pyc
-.env
-.env.*
-.streamlit/secrets.toml
+```bash
+docker build -t savebite .
+docker run -p 8000:8000 -v savebite-data:/var/data \
+  -e SAVEBITE_ADMIN_USER=admin -e SAVEBITE_ADMIN_PASSWORD='choose-a-long-password' savebite
 ```
 
-Ignoring a file does not remove it from earlier commits.
+Serve it over HTTPS in production: the session cookie is marked secure behind an HTTPS proxy.
 
-- Before replacing an existing installation, stop the app and back up the complete project folder. Keep the existing `data/` folder.
-- Administrator activity reset requires the current password and typing `RESET`. It backs up the database before deleting donations, needs, reservations, and events.
-- Reset preserves accounts, the static place catalogue, and road snapshots. Reset backups are stored in `data/backups/`.
-- Legacy donations without an account owner remain visible only to the administrator.
+## Rebuild the site (optional)
+
+```bash
+cd web
+npm install
+npm run dev     # live development at http://localhost:5173 (start the API on port 8000 first)
+npm run build   # writes web/dist, which the API serves
+```
+
+## Project structure
+
+```text
+SaveBite/
+├── api.py                  FastAPI app: JSON API + serves web/dist
+├── auth.py                 accounts, roles, approval, sessions, throttling
+├── database.py             SQLite connection and donations
+├── beneficiary_needs.py    charity catalogue and needs
+├── priority.py             explainable 0–100 ranking
+├── allocations.py          atomic reservations
+├── workflow.py             delivery lifecycle (reserved → on the way → delivered)
+├── notifications.py        in-site notifications
+├── astar_routing.py        hand-written A*, alternatives, directions
+├── routing_data.py         loads the cached Nasr City road graph
+├── locations.py            restaurant catalogue and pickup points
+├── validation.py           input validation
+├── data_reset.py           admin reset with automatic backup
+├── setup_admin.py          creates or resets the administrator
+├── verify_astar.py         offline A* verification
+├── tests/                  unit and API tests
+├── web/                    React 19 + Vite + Tailwind + Three.js site (web/dist is pre-built)
+├── data/                   road snapshot (the database is created here on first run)
+├── Dockerfile · render.yaml
+└── RUN_SAVEBITE.bat · SETUP_ADMIN.bat
+```
 
 ## Troubleshooting
 
-| Problem | What to do |
+| Problem | Fix |
 | --- | --- |
-| `py` is not recognized | Install Python with its Windows launcher, then reopen the terminal. |
-| Administrator setup rejects the password | Choose 12–128 characters and enter the same password twice. Hidden typing is normal. |
-| Administrator sign-in fails | Run `SETUP_ADMIN.bat`, use the **same administrator username**, and set a new password. Wait for `Administrator saved`, then sign in again. |
-| A restaurant user forgot their password | Ask the administrator to reset it under **Administration → Accounts**. |
-| Too many sign-in attempts | Wait for the 15-minute attempt window to end, or use the appropriate password-reset procedure. |
-| The browser does not open automatically | Copy the **Local URL** printed in the terminal into your browser. |
-| No recipient is suggested | Check that the administrator saved an active, confirmed, unexpired need with a matching food category and remaining demand. |
-| The map or route cannot load | Check the internet connection and retry. Road data are downloaded on first use and cached locally. A routing failure does not change reservation balances. |
-| Another person cannot open your `localhost` link | `localhost` refers to their own device. For a same-network test, use the running computer's **Network URL** and allow access through its firewall where needed. Public access requires separate hosting. |
+| `py` is not recognised | Install Python from python.org and tick **Add python.exe to PATH**, or use the terminal steps with `python`. |
+| Port 8000 is busy | Run `uvicorn api:app --port 8010` and open that port instead. |
+| A new account cannot sign in | It is waiting for approval: sign in as the admin and approve it under **Accounts**. |
+| Forgot the admin password | Run `SETUP_ADMIN.bat` (or `python setup_admin.py`) with the same username. |
+| The page is blank after editing `web/src` | Rebuild with `cd web && npm run build`. |
 
-## Data sources and scope
+## Map data
 
-The project focuses on its mapped **Nasr City service area**. Place information includes OpenStreetMap and published directory records. A catalogue listing does not mean that an organization is a registered partner or currently accepting donations; current needs are entered by the administrator.
+Street and place data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the Open Database License. Routes are computed from a cached snapshot and are a planning aid, not a guarantee of current road conditions.
 
-Map and road availability depend on external services. OpenStreetMap attribution is retained in the application: **© OpenStreetMap contributors**. See [OpenStreetMap attribution](https://www.openstreetmap.org/copyright) and [DESIGN_NOTES.md](DESIGN_NOTES.md) for the project's visual asset notes.
+## License
 
-This release uses **local SQLite storage**. Uploading the source to GitHub does not host the application, and adding a cloud database URL does not switch its storage backend.
-
----
-
-Maintained by **[Mohamed Ahmed Fawzy](https://github.com/Mohamed-233)**.
-
-Questions or feedback? Open an issue with a short description and steps to reproduce the problem. Remove credentials and personal records before sharing logs or screenshots.
+[MIT](LICENSE) © Mohamed Ahmed Fawzy
